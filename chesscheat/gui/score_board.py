@@ -37,6 +37,16 @@ class ScoreBoard(MirrorBoardWindow):
             root, anchor="w", wraplength=8 * cell - 16, justify="left", height=2, padx=8
         )
         self._status.pack(fill="x")
+        self.timings = tk.StringVar(root)
+        tk.Label(
+            root,
+            textvariable=self.timings,
+            justify="left",
+            anchor="w",
+            padx=8,
+            height=3,
+            font=("Helvetica", 11),
+        ).pack(fill="x")
         bar = tk.Frame(root)
         bar.pack(pady=(0, 6))
         self.watch = tk.BooleanVar(root, value=True)

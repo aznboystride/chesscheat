@@ -126,6 +126,7 @@ def run(directory):
                 AppKit.NSApplicationActivateIgnoringOtherApps
             )
             choices = next(w for w in children(root) if isinstance(w, tk.Listbox))
+            get_button(root, "Read pieces with FENshot (GPU)").invoke()
             choices.see(index)
             _, y, _, height = choices.bbox(index)
             pyautogui.click(

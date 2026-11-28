@@ -1,5 +1,7 @@
 """Manual mirror play with local, selected-piece evaluations."""
 
+import time
+
 import chess
 
 from chesscheat.mirror.mirror_game import position_map
@@ -16,6 +18,7 @@ class PieceScoreGame:
         self.selected = None
         self.scores = {}
         self.revision = 0
+        self.last_score = None
         self.busy = False
         self.pending = None
         self.choosing_promotion = False
@@ -89,34 +92,40 @@ class PieceScoreGame:
         revision, fen, moves = self.pending
         self.pending, self.busy = None, True
 
-        def done(scores, error):
+        def work():
+            started = time.monotonic()
+            result = self.score(fen, moves)
+            return result, 1000 * (time.monotonic() - started)
+
+        def done(result, error):
             self.busy = False
             if revision == self.revision and self.ready:
                 if error:
                     self.render(f"Model error · {error}")
                 else:
-                    self.scores = scores
+                    self.scores, elapsed = result
+                    self.last_score = (len(moves), elapsed)
                     self.render(
                         "Choose any scored square · green marks the best for this piece."
                     )
             self._launch()
 
-        self.worker(lambda: self.score(fen, moves), done)
+        self.worker(work, done)
 
     def sync_opponent(self, placement):
         """Record the legal reply matching an independently read piece placement."""
         if not self.opponent_to_move or self.choosing_promotion or not placement:
             return
-        board = self.game.copy(stack=False)
-        if board.board_fen() == placement:
+        if self.game.board_fen() == placement:
             return
+        board = self.game.copy(stack=False)
         for move in list(board.legal_moves):
             board.push(move)
             if board.board_fen() == placement:
                 self.clear()
                 self.game.push(move)
                 self.render(self.status())
-                return
+                return True
             board.pop()
 
     def submit_move(self, origin, destination):
