@@ -16,6 +16,7 @@ class ScoreOverlayTests(unittest.TestCase):
             view._cell = 64
             view._last_move = view._selected = None
             view._board_map = {}
+            view.shortlist = False
             view.bottom_white = white
             view.scores = {"b1a3": 0.55, "b1c3": 0.55, "b1d2": 0.549}
             view._draw()
@@ -27,6 +28,30 @@ class ScoreOverlayTests(unittest.TestCase):
             self.assertEqual(len(outlines), 2)
             expected_a3 = (2, 322) if white else (450, 130)
             self.assertIn(expected_a3, [coords[:2] for coords in outlines])
+
+    def test_shared_destination_keeps_both_origins_and_menu_only_refocuses(self):
+        from chesscheat.gui.score_board import ScoreBoard
+
+        view = ScoreBoard.__new__(ScoreBoard)
+        view._canvas, view._candidates, view._candidate_menu = (
+            MagicMock(),
+            MagicMock(),
+            MagicMock(),
+        )
+        view._click = MagicMock()
+        view._board_map, view.scores = {}, {}
+        view._last_move, view._selected = None, "c2"
+        view._cell, view.bottom_white, view.shortlist = 64, True, False
+        view.set_scores({"b1c3": 0.56, "c2c3": 0.52}, True)
+        view._draw()
+        labels = [c.kwargs["text"] for c in view._canvas.create_text.call_args_list]
+        self.assertIn("c2 0.52", labels)
+        self.assertIn("b1 0.56", labels)
+        entries = view._candidate_menu.add_command.call_args_list
+        self.assertEqual(len(entries), 2)
+        self.assertIn("b1 → c3", entries[0].kwargs["label"])
+        entries[0].kwargs["command"]()
+        view._click.assert_called_once_with("b1", True)
 
 
 @unittest.skipUnless(

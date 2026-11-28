@@ -19,7 +19,7 @@ from chesscheat.mirror.mirror_game import position_map
 from tests.fenshot_simulator import TITLE
 
 
-def run(directory, theme, hold, midgame_fast=False):
+def run(directory, theme, hold, midgame_fast=False, candidates=False):
     sim = subprocess.Popen(
         [
             sys.executable,
@@ -52,15 +52,16 @@ def run(directory, theme, hold, midgame_fast=False):
             self.deadline = time.monotonic() + 35
             self.root.after(40, self.tick)
 
-        def click(self, square):
+        def click(self, square, command=False):
             canvas = self.view._canvas
             x, y = self.view.square_position(square)
             where = {
                 "x": int(x - canvas.winfo_rootx()),
                 "y": int(y - canvas.winfo_rooty()),
             }
-            canvas.event_generate("<ButtonPress-1>", **where)
-            canvas.event_generate("<ButtonRelease-1>", **where)
+            prefix = "Command-" if command else ""
+            canvas.event_generate(f"<{prefix}ButtonPress-1>", **where)
+            canvas.event_generate(f"<{prefix}ButtonRelease-1>", **where)
 
         def tick(self):
             try:
@@ -121,10 +122,40 @@ def run(directory, theme, hold, midgame_fast=False):
             if self.stage == "select":
                 assert game.fen() == state()["fen"]
                 assert chess.Move.from_uci(move) in game.legal_moves
-                self.click(move[:2])
+                if candidates and not self.index:
+                    # Compare multiple pieces, including two origins sharing c3.
+                    for square in (
+                        "e2",
+                        "e5",
+                        "e3",
+                        "e4",
+                        "g1",
+                        "f3",
+                        "b1",
+                        "c3",
+                        "c2",
+                        "c3",
+                        "e2",
+                    ):
+                        self.click(square, command=True)
+                elif candidates:
+                    self.click(move[:2], command=True)
+                    self.click(move[2:], command=True)
+                else:
+                    self.click(move[:2])
                 self.stage = "scores"
             elif self.stage == "scores" and move in self.game.scores:
                 assert game.fen() == state()["fen"]
+                if candidates:
+                    if self.game.running or self.game.pending:
+                        return
+                    expected = (
+                        {"e2e3", "e2e4", "g1f3", "b1c3", "c2c3"}
+                        if not self.index
+                        else {move}
+                    )
+                    assert set(self.game.scores) == expected
+                    assert self.view._candidate_menu.index("end") + 1 == len(expected)
                 if not self.index:
                     assert self.game.scores["e2e3"] < self.game.scores["e2e4"]
                 caption(
@@ -215,10 +246,13 @@ if __name__ == "__main__":
     parser.add_argument("--hold", type=float, default=0)
     parser.add_argument("--output", type=Path)
     parser.add_argument("--midgame-fast", action="store_true")
+    parser.add_argument(
+        "--candidates", action="store_true", help="Exercise Command-click scoring"
+    )
     opts = parser.parse_args()
     if opts.output:
         opts.output.mkdir(parents=True, exist_ok=False)
-        run(opts.output, opts.theme, opts.hold, opts.midgame_fast)
+        run(opts.output, opts.theme, opts.hold, opts.midgame_fast, opts.candidates)
     else:
         with tempfile.TemporaryDirectory() as tmp:
-            run(Path(tmp), opts.theme, opts.hold, opts.midgame_fast)
+            run(Path(tmp), opts.theme, opts.hold, opts.midgame_fast, opts.candidates)

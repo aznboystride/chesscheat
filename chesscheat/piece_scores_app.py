@@ -81,7 +81,7 @@ class ScoreSession:
             root,
             white,
             cell,
-            lambda name: name and self.game.click(name),
+            lambda name, command=False: self.game.click(name, command),
             self.calibrate,
             self.watch,
         )
@@ -219,7 +219,7 @@ class ScoreSession:
     def render(self, status):
         """Draw the current position, scores, and last move on the mirror."""
         self.view._selected = self.game.selected
-        self.view.scores = self.game.scores
+        self.view.set_scores(self.game.scores, self.game.shortlist)
         last = self.game.game.peek().uci() if self.game.game.move_stack else None
         self.view.update(self.game.board_map(), last, status)
 
@@ -237,7 +237,7 @@ class ScoreSession:
         self.scan_warning = False
         self.reply_started = self.fast_reply = self.first_seen = None
         self.game.ready = False
-        self.game.clear()
+        self.game.suspend()
         if self.watcher:
             self.watcher.stop()
             self.watcher = None
@@ -330,7 +330,10 @@ class ScoreSession:
                 ):
                     break
             if self.reader:
-                self.game.game = self.visual_board(placement)
+                position = self.visual_board(placement)
+                if position is not self.game.game:
+                    self.game.clear()
+                    self.game.game = position
             self.source = source
             self.box = box
             self.game.ready = True

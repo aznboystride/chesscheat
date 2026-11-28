@@ -19,8 +19,9 @@ class PieceScoreGame:
         self.scores = {}
         self.revision = 0
         self.last_score = None
-        self.busy = False
-        self.pending = None
+        self.shortlist = False
+        self.running = None
+        self.pending = {}
         self.choosing_promotion = False
         self.ready = False
 
@@ -49,11 +50,18 @@ class PieceScoreGame:
         """Check whether a legal move connects the two squares."""
         return any(m[2:4] == destination for m in self.moves_from(origin))
 
+    def suspend(self):
+        """Cancel outstanding requests while keeping confirmed candidate scores."""
+        self.revision += 1
+        self.pending.clear()
+        if not self.shortlist:
+            self.selected = None
+            self.scores.clear()
+
     def clear(self):
         """Invalidate score results, including work already running."""
-        self.revision += 1
-        self.pending = self.selected = None
-        self.scores = {}
+        self.shortlist = False
+        self.suspend()
 
     def status(self):
         """Describe the next interaction, or the final outcome."""
@@ -61,13 +69,23 @@ class PieceScoreGame:
             return f"Game over   {self.game.result()}"
         if self.opponent_to_move:
             return "Opponent’s turn · watch the app or enter their move here."
-        return "Your turn · select a piece to see its legal move scores."
+        if self.shortlist:
+            return "⌘-click to compare candidates. Plain-click a scored destination for the selected piece to play."
+        return "Click a piece to score all its moves, or ⌘-click a piece and its candidate squares."
 
-    def click(self, square):
+    def click(self, square, command=False):
         """Select a source or play the specifically clicked legal destination."""
         if not self.ready or self.choosing_promotion or self.game.is_game_over():
             return
         piece = self.game.piece_at(chess.parse_square(square))
+        if command:
+            if not self.opponent_to_move:
+                self._candidate_click(square, piece)
+            return
+        if self.shortlist and piece and piece.color == self.game.turn:
+            self.selected = square
+            self.render(self.status())
+            return
         if square == self.selected:
             self.clear()
             self.render(self.status())
@@ -81,16 +99,59 @@ class PieceScoreGame:
                 self.render("Select the opponent’s destination.")
             else:
                 self.render(f"Scoring {square}…")
-                self.pending = (self.revision, self.game.fen(), moves)
-                self._launch()
+                self._request(moves)
         elif self.selected and self.is_legal(self.selected, square):
             self.submit_move(self.selected, square)
 
-    def _launch(self):
-        if self.busy or self.pending is None:
+    def _candidate_click(self, square, piece):
+        if piece and piece.color == self.playing_white:
+            if self.moves_from(square):
+                if not self.shortlist:
+                    self.clear()
+                    self.shortlist = True
+                self.selected = square
+                self.render(self.status())
             return
-        revision, fen, moves = self.pending
-        self.pending, self.busy = None, True
+        if not self.shortlist or self.selected is None:
+            return
+        moves = [m for m in self.moves_from(self.selected) if m[2:4] == square]
+        if not moves:
+            return
+        chosen = self._choose_variant(moves)
+        if chosen:
+            self._request([chosen])
+
+    def _choose_variant(self, moves):
+        if len(moves) == 1:
+            return moves[0]
+        revision = self.revision
+        self.choosing_promotion = True
+        try:
+            chosen = self.promote(moves, self.scores)
+        finally:
+            self.choosing_promotion = False
+        if self.ready and revision == self.revision and chosen in moves:
+            return chosen
+        return None
+
+    def _request(self, moves):
+        active = (
+            self.running[1] if self.running and self.running[0] == self.revision else ()
+        )
+        for move in moves:
+            if move not in self.scores and move not in active:
+                self.pending[move] = None
+        self._launch()
+
+    def _launch(self):
+        if self.running or not self.pending:
+            return
+        moves = list(self.pending)
+        self.pending.clear()
+        revision, fen = self.revision, self.game.fen()
+        self.running = (revision, moves)
+        if self.shortlist:
+            self.render(f"Scoring {', '.join(moves)}…")
 
         def work():
             started = time.monotonic()
@@ -98,15 +159,18 @@ class PieceScoreGame:
             return result, 1000 * (time.monotonic() - started)
 
         def done(result, error):
-            self.busy = False
+            self.running = None
             if revision == self.revision and self.ready:
                 if error:
                     self.render(f"Model error · {error}")
                 else:
-                    self.scores, elapsed = result
+                    scores, elapsed = result
+                    self.scores.update(scores)
                     self.last_score = (len(moves), elapsed)
                     self.render(
-                        "Choose any scored square · green marks the best for this piece."
+                        self.status()
+                        if self.shortlist
+                        else "Choose any scored square · green marks the best for this piece."
                     )
             self._launch()
 
@@ -134,20 +198,14 @@ class PieceScoreGame:
             return
         moves = [m for m in self.moves_from(origin) if m[2:4] == destination]
         own = not self.opponent_to_move
-        if not moves or (
-            own
-            and (self.selected != origin or not all(m in self.scores for m in moves))
-        ):
+        if own:
+            if self.selected != origin:
+                return
+            moves = [m for m in moves if m in self.scores]
+        if not moves:
             return
-        revision = self.revision
-        chosen = moves[0]
-        if len(moves) > 1:
-            self.choosing_promotion = True
-            try:
-                chosen = self.promote(moves, self.scores)
-            finally:
-                self.choosing_promotion = False
-        if chosen not in moves or not self.ready or revision != self.revision:
+        chosen = self._choose_variant(moves)
+        if not chosen:
             return
         if own:
             try:
@@ -158,7 +216,7 @@ class PieceScoreGame:
                     return
             except Exception as exc:  # noqa: BLE001 - platform input errors must pause the GUI
                 self.ready = False
-                self.clear()
+                self.suspend()
                 self.render(f"Forwarding paused · {exc}")
                 return
         self.clear()

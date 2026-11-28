@@ -98,6 +98,18 @@ model’s expected score for the mover on a 0–1 scale. A win earns 1 point, a 
 earns 0.5, and a loss earns 0. A value near 0.5 suggests even prospects. The green border
 marks the highest unrounded value among that piece’s moves. Click any scored destination
 to drag your chosen piece in the offline app. Click the selected piece again to cancel.
+To score only moves you choose, hold **Command (⌘)** and click a piece, then click
+one or more legal destinations while holding Command. Results appear as they finish.
+You can release Command and resume later, or Command-click a different piece and add
+its destinations. For example, compare **e2–e3**, **e2–e4**, and **g1–f3** without
+scoring **g1–h3**. Illegal destinations and repeat requests cost no inference.
+
+Candidate labels include their origin square. Green marks the best score among your
+candidates. The **Candidates** menu lists every score, including moves that share a
+destination. Selecting an entry refocuses its piece. To play, release Command, select
+the desired origin if needed, and plain-click its scored destination. The scores stay
+until the move lands. On the next turn, a plain piece click again scores all its moves.
+
 On promotion, choose the piece in the mirror and match it in the target app.
 With **Read pieces with FENshot (GPU)** selected, the mirror reads the 64 squares
 of the calibrated board in one Metal batch. Two consecutive confident reads verify a
