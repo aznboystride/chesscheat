@@ -77,6 +77,48 @@ or `pynput` aren't available the reader prints why and runs without it. Set
 > site and will get accounts banned. Use it for analysis, bots, and local
 > experimentation.
 
+### Selected-piece scoring for offline games (Apple silicon)
+
+Open a local game in its standard starting position, with your side at the bottom and the
+board viewed straight on. This mode uses Python 3.11 or newer. Run this once from the
+repository to install the optional model in your environment (see Setup below).
+
+```sh
+venv/bin/python -m pip install -r requirements-piece-scores.txt
+venv/bin/python scripts/install_piece_scores.py
+```
+
+Start the mirror with `./run.sh --mode piece-scores`. Choose the game window and your
+color. The mirror arranges the windows on the same desktop. **After arrangement**, mark
+the two opposite corners of the playable board and confirm the grid preview.
+
+Click one of your pieces in the mirror to see its legal destinations. Each label is the
+model’s expected score for the mover on a 0–1 scale. A win earns 1 point, a draw
+earns 0.5, and a loss earns 0. A value near 0.5 suggests even prospects. The green border
+marks the highest unrounded value among that piece’s moves. Click any scored destination
+to drag your chosen piece in the offline app. Click the selected piece again to cancel.
+On promotion, choose the piece in the mirror and match it in the target app.
+If a drag produces no visible change at its origin, the mirror asks whether it landed.
+
+**Watch app** reads replies from the accessible board in English-language macOS Chess.
+For other apps it uses compatible two-square highlights. You can also turn Watch app
+off and enter the opponent’s move on the mirror. The mirror records that reply locally. If the target
+window moves, choose **Arrange windows** and confirm its new board boundary to resume.
+Use a rectangular board aligned to the preview grid. macOS requires Accessibility
+and Screen Recording permission for the process running the mirror.
+
+The optional download contains the 270M DeepMind searchless transformer, converted
+by CrispStrobe to ONNX with FP16 storage. Setup verifies the pinned checkpoint and
+move vocabulary, then converts the weights to MLX in
+`~/Library/Caches/chesscheat/searchless-270m`. Play and scoring run offline.
+Allow roughly 1.1 GB for the cached source and converted weights.
+[Original model](https://github.com/google-deepmind/searchless_chess) ·
+[Checkpoint, conversion details and CC BY 4.0 attribution](https://huggingface.co/cstr/searchless-chess-onnx)
+
+To run the unattended native smoke test on macOS, use
+`venv/bin/python -m tests.macos_piece_scores_smoke`. It opens a temporary local Chess
+game and drives the real mouse while it checks selection, forwarding, and recalibration.
+
 ### Mirror mode (no piece recognition)
 
 `python3 -m chesscheat --mode mirror` skips piece recognition entirely. You

@@ -99,6 +99,13 @@ class PyAutoGuiActuator(MoveActuator):
         pyautogui.moveTo(to_x, to_y, duration=self.duration)
         pyautogui.mouseUp(button="left")
 
+    def drag(self, uci, box, playing_white):
+        """Send a native left-drag to a window the caller already activated."""
+        cursor = self._pyautogui()
+        origin, target = move_pixels(uci, box, playing_white)
+        cursor.moveTo(*origin)
+        cursor.dragTo(*target, duration=max(self.duration, 0.2), button="left")
+
     def point_to(self, x, y):
         """Move the pointer to ``(x, y)`` without clicking.
 
