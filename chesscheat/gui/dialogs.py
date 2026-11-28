@@ -118,7 +118,7 @@ def select_side():
     return choice["white"]
 
 
-def select_box():
+def select_box(parent=None):
     """Overlay the screen and let the user click two corners.
 
     A crosshair tracks the cursor and shows live coordinates; the user clicks
@@ -136,7 +136,7 @@ def select_box():
     clicks = []          # absolute screen coords of confirmed corners
     start_xy = [None]    # window coords of the first click (for the rubber band)
 
-    root = tk.Tk()
+    root = tk.Toplevel(parent) if parent is not None else tk.Tk()
     if sys.platform == "darwin":
         # macOS: Tk's -fullscreen moves the window into its own fullscreen
         # Space -- everything behind it (the board!) disappears and the
@@ -204,7 +204,7 @@ def select_box():
     root.bind("<Escape>", cancel)
     root.lift()
     root.focus_force()
-    root.mainloop()
+    root.wait_window()
 
     if len(clicks) < 2:
         raise SystemExit("Box selection cancelled.")
@@ -213,7 +213,7 @@ def select_box():
     return min(x1, x2), min(y1, y2), max(x1, x2), max(y1, y2)
 
 
-def confirm_box(image, playing_white=True):
+def confirm_box(image, playing_white=True, parent=None, position=None):
     """Show the captured region and ask whether it looks right.
 
     Displays ``image`` (the frame grabbed from the selected bounding box) in
@@ -240,14 +240,10 @@ def confirm_box(image, playing_white=True):
 
     answer = {"ok": None}
 
-    root = tk.Tk()
+    root = tk.Toplevel(parent) if parent is not None else tk.Tk()
     root.title("Confirm the captured board")
 
-    tk.Label(root, text="Is this exactly the board, with the pieces in the"
-                        " starting position?\nEach square is labelled with"
-                        " what it should contain -- check the labels sit on"
-                        " the pieces.\nCalibration begins as soon as you"
-                        " confirm.",
+    tk.Label(root, text="Check that the square labels line up with the board.",
              font=("Helvetica", 13)).pack(pady=(14, 8))
 
     photo = tk.PhotoImage(master=root, data=_image_to_ppm(image))
@@ -262,7 +258,7 @@ def confirm_box(image, playing_white=True):
     canvas.pack(padx=14)
     canvas.create_image(0, 0, anchor="nw", image=photo)
     overlays.draw(canvas, overlays.annotations(
-        board.starting_board(), playing_white,
+        position if position is not None else board.starting_board(), playing_white,
         photo.width(), photo.height()))
 
     if sys.platform == "darwin":
@@ -286,9 +282,9 @@ def confirm_box(image, playing_white=True):
               command=lambda: pick(False)).pack(side="left", padx=10)
 
     root.bind("<Escape>", lambda e: _dismiss(root))
-    root.eval("tk::PlaceWindow . center")
+    root.tk.call('tk::PlaceWindow', root._w, 'center')
     root.focus_force()
-    root.mainloop()
+    root.wait_window()
 
     if answer["ok"] is None:
         raise SystemExit("Capture confirmation cancelled.")

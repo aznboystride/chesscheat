@@ -473,10 +473,10 @@ def build_parser():
         description="Read a chessboard off the screen, or mirror a game and "
                     "let an engine play your moves.")
     parser.add_argument(
-        "--mode", choices=("reader", "mirror"), default="reader",
+        "--mode", choices=("reader", "mirror", "piece-scores"), default="reader",
         help="'reader' (default) watches the screen and prints the position; "
              "'mirror' opens a board where you enter the opponent's moves and "
-             "the engine plays yours, in the GUI and in the real app.")
+             "the engine plays yours; piece-scores rates destinations for the piece you select.")
     parser.add_argument(
         "--engine-url", default=None,
         help="URL of a remote best-move service (POST {fen} -> {move}); "
@@ -511,7 +511,10 @@ def main(argv=None):
         argv: Argument list; defaults to ``sys.argv[1:]``.
     """
     args = build_parser().parse_args(argv)
-    if args.mode == "mirror":
+    if args.mode == "piece-scores":
+        from chesscheat.piece_scores_app import main as scores_main
+        scores_main()
+    elif args.mode == "mirror":
         mirror_main(args.engine_url, args.think_seconds, args.style,
                     args.style_margin, args.book)
     else:

@@ -77,6 +77,81 @@ or `pynput` aren't available the reader prints why and runs without it. Set
 > site and will get accounts banned. Use it for analysis, bots, and local
 > experimentation.
 
+### Selected-piece scoring for offline games (Apple silicon)
+
+Open a local game with your side at the bottom and the
+board viewed straight on. This mode uses Python 3.11 or newer. Run this once from the
+repository to install the optional model in your environment (see Setup below).
+
+```sh
+venv/bin/python -m pip install -r requirements-piece-scores.txt
+venv/bin/python scripts/install_piece_scores.py
+venv/bin/python scripts/install_fenshot.py
+```
+
+Start the mirror with `./run.sh --mode piece-scores`. Choose the game window and your
+color. The mirror arranges the windows on the same desktop. **After arrangement**, mark
+the two opposite corners of the playable board and confirm the grid preview.
+
+Click one of your pieces in the mirror to see its legal destinations. Each label is the
+model’s expected score for the mover on a 0–1 scale. A win earns 1 point, a draw
+earns 0.5, and a loss earns 0. A value near 0.5 suggests even prospects. The green border
+marks the highest unrounded value among that piece’s moves. Click any scored destination
+to drag your chosen piece in the offline app. Click the selected piece again to cancel.
+To score only moves you choose, hold **Command (⌘)** and click a piece, then click
+one or more legal destinations while holding Command. Results appear as they finish.
+You can release Command and resume later, or Command-click a different piece and add
+its destinations. For example, compare **e2–e3**, **e2–e4**, and **g1–f3** without
+scoring **g1–h3**. Illegal destinations and repeat requests cost no inference.
+
+Candidate labels include their origin square. Green marks the best score among your
+candidates. The **Candidates** menu lists every score, including moves that share a
+destination. Selecting an entry refocuses its piece. To play, release Command, select
+the desired origin if needed, and plain-click its scored destination. The scores stay
+until the move lands. On the next turn, a plain piece click again scores all its moves.
+
+On promotion, choose the piece in the mirror and match it in the target app.
+With **Read pieces with FENshot (GPU)** selected, the mirror reads the 64 squares
+of the calibrated board in one Metal batch. Two consecutive confident reads verify a
+move. Keep **Watch app** on to match the opponent’s reply against legal moves. For a
+midgame start, confirm the side to move, castling rights, en passant square and move
+counters in the FEN prompt. Repetition history begins at that position. Choose
+**Arrange windows** to rescan if the target moves or the boards get out of sync.
+
+The timing panel reports the observed scan FPS, GPU batch time, capture-to-placement
+time, and the last inference time and candidate count for the selected piece. Reply
+time runs from the first captured frame of a subsequently confirmed opponent move to
+visual verification of your move, including your decision, the drag and verification.
+A fresh opening has no opponent timestamp until the first reply.
+
+FENshot is trained for flat 2D boards. For native 3D pieces, the window picker also
+offers the existing reader by clearing the FENshot checkbox. That reader supports
+macOS Chess Accessibility and compatible two-square highlights. macOS requires
+Accessibility and Screen Recording permission. The FENshot installer pins and verifies
+its upstream ONNX weights. The MLX implementation uses FP16 convolutions and batches
+all 64 tiles without a CPU inference fallback.
+[FENshot model and MIT license](https://github.com/scoriiu/fenshot/tree/c7c2255e26ddeab5dcc785916ebdb27b33ee6aed)
+
+The optional download contains the 270M DeepMind searchless transformer, converted
+by CrispStrobe to ONNX with FP16 storage. Setup verifies the pinned checkpoint and
+move vocabulary, then converts the weights to MLX in
+`~/Library/Caches/chesscheat/searchless-270m`. Play and scoring run offline.
+Allow roughly 1.1 GB for the cached source and converted weights.
+[Original model](https://github.com/google-deepmind/searchless_chess) ·
+[Checkpoint, conversion details and CC BY 4.0 attribution](https://huggingface.co/cstr/searchless-chess-onnx)
+
+Measure warmed synchronized GPU inference with `venv/bin/python scripts/benchmark_fenshot.py`.
+Add `--box LEFT TOP RIGHT BOTTOM` for capture timing on a visible board, or `--boards 64`
+for a 4,096-tile batch. The benchmark uses Pillow to read the test fixtures. For a real
+mouse-drag test against an offline 2D opponent, run
+`venv/bin/python -m tests.fenshot_desktop --theme alpha` (green) or use
+`--theme wikipedia` (brown). It reports simulator-event-to-application and
+simulator-event-to-verification times for each completed reply.
+
+To run the unattended native smoke test on macOS, use
+`venv/bin/python -m tests.macos_piece_scores_smoke`. It opens a temporary local Chess
+game and drives the real mouse while it checks selection, forwarding, and recalibration.
+
 ### Mirror mode (no piece recognition)
 
 `python3 -m chesscheat --mode mirror` skips piece recognition entirely. You
