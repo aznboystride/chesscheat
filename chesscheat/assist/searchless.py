@@ -38,6 +38,9 @@ class SearchlessScorer:
         self.buckets = mx.array(
             json.loads((directory / "bucket_values.json").read_text())
         )
+        # Materialize lazy file reads on their owning stream before Tk hands
+        # inference to a worker thread.
+        mx.eval(*self.w.values(), self.buckets)
         mx.set_cache_limit(64 * 1024 * 1024)
 
     def score(self, fen, moves):

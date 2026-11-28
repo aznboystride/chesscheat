@@ -200,21 +200,14 @@ class ScoreSession:
         from chesscheat.capture.screenshot import screenshot
         from chesscheat.mirror.move_receipt import origin_changed, origin_patch
 
-        patch = origin_patch(points[0], self.box)
-        before = screenshot(*patch)
-        self.actuator.drag(uci, self.box, self.white)
-        for _ in range(8):
-            time.sleep(0.1)
-            if origin_changed(before, screenshot(*patch)):
-                break
-        else:
-            recorded = messagebox.askyesno(
-                "Check the move",
-                f"Did {uci} land in the chess app? Choose Yes to record it or No to try again.",
-                parent=self.root,
+        observed = self.mac.chess_placement(self.target) if self.native_chess else None
+        if observed and observed != self.game.game.board_fen():
+            raise RuntimeError(
+                "The boards differ. Synchronize the position before moving."
             )
-            if not recorded:
-                return False
+        patch = origin_patch(points[0], self.box)
+        before = None if observed else screenshot(*patch)
+        self.actuator.drag(uci, self.box, self.white)
         if len(uci) == 5 and not messagebox.askokcancel(
             "Confirm promotion",
             f"Choose {uci[4].upper()} in the offline app, then confirm the piece matches.",
@@ -224,7 +217,33 @@ class ScoreSession:
                 "Promotion unconfirmed. Restore the app position before continuing."
             )
 
-        return True
+        if observed:
+            expected = self.game.game.copy(stack=False)
+            expected.push_uci(uci)
+            accepted = {expected.board_fen()}
+            for reply in list(expected.legal_moves):
+                expected.push(reply)
+                accepted.add(expected.board_fen())
+                expected.pop()
+            after = None
+            for _ in range(12):
+                after = self.mac.chess_placement(self.target)
+                if after in accepted:
+                    return True
+                time.sleep(0.1)
+            if after == observed:
+                return False
+            raise RuntimeError("Could not verify the move on the native Chess board.")
+
+        for _ in range(8):
+            time.sleep(0.1)
+            if origin_changed(before, screenshot(*patch)):
+                return True
+        return messagebox.askyesno(
+            "Check the move",
+            f"Did {uci} land in the chess app? Choose Yes to record it or No to try again.",
+            parent=self.root,
+        )
 
     def close(self):
         """Stop capture and dismiss the mirror."""

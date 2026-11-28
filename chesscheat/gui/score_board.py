@@ -21,9 +21,18 @@ class ScoreBoard(MirrorBoardWindow):
             root, width=8 * cell, height=8 * cell, highlightthickness=0
         )
         self._canvas.pack()
-        self._canvas.bind(
-            "<ButtonRelease-1>", lambda e: click(self._square_at(e.x, e.y))
-        )
+        pressed = []
+
+        def press(event):
+            pressed[:] = [self._square_at(event.x, event.y)]
+
+        def release(event):
+            square = self._square_at(event.x, event.y)
+            if pressed and pressed.pop() == square and square:
+                click(square)
+
+        self._canvas.bind("<ButtonPress-1>", press)
+        self._canvas.bind("<ButtonRelease-1>", release)
         self._status = tk.Label(
             root, anchor="w", wraplength=8 * cell - 16, justify="left", height=2, padx=8
         )

@@ -156,6 +156,9 @@ def run(directory):
 
         def tick(self):
             try:
+                status = self.view._status.cget("text")
+                if status.startswith(("Model error", "Forwarding paused")):
+                    raise RuntimeError(status)
                 if time.monotonic() > self.expires:
                     raise TimeoutError(
                         f"{self.phase}: {self.view._status.cget('text')}"
@@ -172,6 +175,11 @@ def run(directory):
                     assert self.game.scores["e2e3"] < self.game.scores["e2e4"]
                     pyautogui.click(*self.view.square_position("e3"))
                     self.phase = "receipt"
+                elif self.phase == "receipt" and self.view._status.cget(
+                    "text"
+                ).startswith("Move unconfirmed"):
+                    click_widget(self.view._status)
+                    pyautogui.click(*self.view.square_position("e3"))
                 elif self.phase == "receipt" and len(self.game.game.move_stack) == 2:
                     nodes = square_nodes(self.target)
                     if attribute(nodes["e3"], "AXTitle") == "white pawn, e3":

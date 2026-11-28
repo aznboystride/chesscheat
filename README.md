@@ -98,7 +98,8 @@ earns 0.5, and a loss earns 0. A value near 0.5 suggests even prospects. The gre
 marks the highest unrounded value among that piece’s moves. Click any scored destination
 to drag your chosen piece in the offline app. Click the selected piece again to cancel.
 On promotion, choose the piece in the mirror and match it in the target app.
-If a drag produces no visible change at its origin, the mirror asks whether it landed.
+In macOS Chess, the mirror checks the resulting piece placement before recording your
+move. In other apps, if the source square looks unchanged, it asks whether the drag landed.
 
 **Watch app** reads replies from the accessible board in English-language macOS Chess.
 For other apps it uses compatible two-square highlights. You can also turn Watch app
